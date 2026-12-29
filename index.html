@@ -148,8 +148,29 @@ const saved=localStorage.getItem(key);
 if(saved!==null)$("#m").value=saved;
 $("#m").addEventListener("input",()=>{localStorage.setItem(key,$("#m").value);render();});
 
-const SRC="https://raw.githubusercontent.com/D-O-T-A-DB/warera-weapon-watch/data/data.json?t="+Date.now();
-fetch(SRC).then(r=>r.ok?r.json():null).then(j=>j||fetch("data.json?t="+Date.now()).then(r=>r.ok?r.json():null)).then(j=>{DATA=j;render();}).catch(()=>{render();});
+async function loadData(){
+  const t=Date.now();
+  try{
+    const r=await fetch("https://api.github.com/repos/D-O-T-A-DB/warera-weapon-watch/contents/data.json?ref=data&t="+t);
+    if(r.ok){
+      const j=await r.json();
+      const bin=atob((j.content||"").replace(/\n/g,""));
+      const bytes=new Uint8Array(bin.length);
+      for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+      return JSON.parse(new TextDecoder().decode(bytes));
+    }
+  }catch(e){}
+  try{
+    const r2=await fetch("https://raw.githubusercontent.com/D-O-T-A-DB/warera-weapon-watch/data/data.json?t="+t);
+    if(r2.ok)return await r2.json();
+  }catch(e){}
+  try{
+    const r3=await fetch("data.json?t="+t);
+    if(r3.ok)return await r3.json();
+  }catch(e){}
+  return null;
+}
+loadData().then(j=>{DATA=j;render();}).catch(()=>{render();});
 </script>
 </body>
 </html>
