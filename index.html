@@ -91,7 +91,10 @@ function render(){
   $("#upd").textContent=when(DATA.updated);
   const m=margin();
   let html="";
-  for(const code of ORDER){
+  const codes=ORDER.filter(c=>{const w=DATA.weapons[c];return w&&w.sets&&w.sets.length;});
+  const maxGap=c=>{const w=DATA.weapons[c];let g=-1;for(const s of w.sets){if(s.next){const v=(s.next-s.min)/s.next*100;if(v>g)g=v;}}return g;};
+  codes.sort((a,b)=>maxGap(b)-maxGap(a));
+  for(const code of codes){
     const w=DATA.weapons[code];
     if(!w||!w.sets||!w.sets.length)continue;
     const sets=w.sets.slice().sort((a,b)=>{
