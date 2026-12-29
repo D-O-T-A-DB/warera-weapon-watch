@@ -121,13 +121,13 @@ function render(){
     const offs=w.offers;
     const d=(w.plow&&w.low)?pct(w.low,w.plow):0;
     const cls=d>0?"down":(d<0?"up":"");
-    const dTxt=(w.plow&&w.low)?`<span class="delta ${cls}">${d>0?"−":"+"}${Math.abs(d).toFixed(1)}% عن قبل</span>`:"";
+    const dTxt=(w.plow&&w.low&&Math.abs(d)>=0.05)?`<span class="delta ${cls}">${d>0?"−":"+"}${Math.abs(d).toFixed(1)}% عن قبل</span>`:"";
     const rows=offs.map((o,i)=>`<tr class="${i>=SHOW?"hide":""}" data-code="${code}">
       <td class="px">${fmt(o.p)}</td>
       <td>${o.a??"—"}</td>
       <td>${o.c??"—"}</td>
       <td>${o.s!=null?o.s+"%":"—"}</td>
-      <td class="sl">${esc(o.u||"—")}</td>
+      <td class="sl">${esc(o.u||(DATA.users&&DATA.users[o.uid])||"—")}</td>
     </tr>`).join("");
     const more=offs.length>SHOW?`<button class="more" data-code="${code}">عرض ${offs.length} عرض</button>`:"";
     return `<div class="w" id="w-${code}">
