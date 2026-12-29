@@ -39,6 +39,7 @@
   .s2 .l{color:var(--dim)}
   .v{direction:ltr;font-weight:700}
   .s3{margin-top:2px;font-size:12px;color:var(--dim)}
+  .none{padding:12px;color:var(--dim);font-size:13px}
   .more{margin:10px 12px;width:calc(100% - 24px);background:none;border:1px solid var(--line);color:#5b8cff;border-radius:9px;padding:8px;font-size:13px}
   .empty{color:var(--dim);font-size:14px;background:var(--card);border:1px dashed var(--line);border-radius:10px;padding:14px;text-align:center;margin-top:12px}
   footer{margin-top:24px;color:var(--dim);font-size:12px;text-align:center}
@@ -123,18 +124,15 @@ function render(){
     });
     const hot=sets.filter(s=>s.next&&((s.next-s.min)/s.next*100)>=m);
     const rest=sets.filter(s=>!(s.next&&((s.next-s.min)/s.next*100)>=m));
-    const TOP=8;
-    const shown=hot.concat(rest).slice(0,TOP);
-    const hidden=hot.concat(rest).slice(TOP);
     html+=`<div class="w">
       <div class="wh">
         <img src="img/${code}.webp" alt="" loading="lazy">
         <div><div class="nm">${NAMES[code]||code}</div>
         <div class="sub"><bdi>${sets.length}</bdi> مجموعة · <bdi>${w.total||0}</bdi> عرض · اتحدّث <bdi>${when(w.t)}</bdi>${w.done?"":" (ناقص)"}</div></div>
       </div>
-      ${shown.map(s=>setRow(s,m)).join("")}
-      <div id="rest-${code}" style="display:none">${hidden.map(s=>setRow(s,m)).join("")}</div>
-      ${hidden.length?`<button class="more" data-code="${code}">عرض كل المجموعات (${sets.length})</button>`:""}
+      ${hot.length?hot.map(s=>setRow(s,m)).join(""):`<div class="none">مفيش مجموعة فارقها ${m}% أو أكتر</div>`}
+      <div id="rest-${code}" style="display:none">${rest.map(s=>setRow(s,m)).join("")}</div>
+      ${rest.length?`<button class="more" data-code="${code}">عرض باقي المجموعات (${rest.length})</button>`:""}
     </div>`;
   }
   box.innerHTML=html||'<div class="empty">مفيش داتا لسه</div>';
