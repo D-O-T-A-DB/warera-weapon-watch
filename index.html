@@ -148,7 +148,8 @@ const saved=localStorage.getItem(key);
 if(saved!==null)$("#m").value=saved;
 $("#m").addEventListener("input",()=>{localStorage.setItem(key,$("#m").value);render();});
 
-fetch("data.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{DATA=j;render();}).catch(()=>{render();});
+const SRC="https://raw.githubusercontent.com/D-O-T-A-DB/warera-weapon-watch/data/data.json?t="+Date.now();
+fetch(SRC).then(r=>r.ok?r.json():null).then(j=>j||fetch("data.json?t="+Date.now()).then(r=>r.ok?r.json():null)).then(j=>{DATA=j;render();}).catch(()=>{render();});
 </script>
 </body>
 </html>
