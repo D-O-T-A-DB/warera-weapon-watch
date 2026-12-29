@@ -1,20 +1,21 @@
 #!/usr/bin/env python3
-"""Merge a browser snapshot into the published data.json and push it to GitHub.
+"""Publish one weapon code's price picture to the data branch of the public repo.
 
 usage: update.py /tmp/offers.json
-Reads the token from .ghtoken next to this script (never printed).
+The snapshot is for a single code (poll.js rotates codes). Other codes keep their last sweep.
+The GitHub token is read from .ghtoken next to this script (never printed).
 """
-import json, os, sys, base64, urllib.request, urllib.error, datetime
+import json, os, sys, base64, urllib.request, urllib.error
 
 REPO = "D-O-T-A-DB/warera-weapon-watch"
 HERE = os.path.dirname(os.path.abspath(__file__))
-TOK = open(os.path.join(HERE, ".ghtoken")).read().strip()
 API = "https://api.github.com"
 
 
 def gh(path, method="GET", body=None):
+    tok = open(os.path.join(HERE, ".ghtoken")).read().strip()
     req = urllib.request.Request(API + path, method=method)
-    req.add_header("Authorization", "Bearer " + TOK)
+    req.add_header("Authorization", "Bearer " + tok)
     req.add_header("Accept", "application/vnd.github+json")
     data = None
     if body is not None:
@@ -27,60 +28,36 @@ def gh(path, method="GET", body=None):
         return {"__error": e.code, "body": e.read().decode()[:400]}
 
 
-def load_current():
-    r = gh(f"/repos/{REPO}/contents/data.json?ref=data")
-    if "__error" in r:
-        return {}, None
-    try:
-        raw = base64.b64decode(r["content"]).decode()
-        return json.loads(raw), r.get("sha")
-    except Exception:
-        return {}, r.get("sha")
-
-
 def main():
-    snap_path = sys.argv[1]
-    snap = json.load(open(snap_path))
-    cur, sha = load_current()
+    snap = json.load(open(sys.argv[1]))
+    code = snap.get("code")
+    if not code:
+        print("snapshot has no code")
+        return 1
+    if snap.get("err") or not snap.get("sets"):
+        print("no sets in snapshot for", code, "-", snap.get("err"))
+        return 1
 
-    old_w = (cur or {}).get("weapons", {}) or {}
-    users = dict((cur or {}).get("users", {}) or {})
-    users.update(snap.get("u", {}) or {})
+    cur, sha = {}, None
+    r = gh(f"/repos/{REPO}/contents/data.json?ref=data")
+    if "__error" not in r:
+        sha = r.get("sha")
+        try:
+            cur = json.loads(base64.b64decode(r["content"]).decode())
+        except Exception:
+            cur = {}
 
-    weapons = {}
-    for code, w in (snap.get("w") or {}).items():
-        if "err" in w:
-            # keep the previous snapshot for this code rather than losing it
-            if code in old_w:
-                weapons[code] = old_w[code]
-            continue
-        offers = []
-        for row in w.get("offers", []):
-            oid, price, atk, crit, state, uid = row
-            offers.append({"id": oid, "p": price, "a": atk, "c": crit, "s": state, "uid": uid})
-        old = old_w.get(code) or {}
-        # previous price per offer, from the last published snapshot
-        prev_prices = {o["id"]: o["p"] for o in old.get("offers", []) if isinstance(o, dict)}
-        for o in offers:
-            if o["id"] in prev_prices and prev_prices[o["id"]] is not None:
-                o["pp"] = prev_prices[o["id"]]
-        weapons[code] = {
-            "low": w.get("low"),
-            "plow": old.get("low"),
-            "offers": offers,
-        }
-
-    out = {
-        "updated": snap.get("t") or datetime.datetime.utcnow().isoformat() + "Z",
-        "prev": (cur or {}).get("updated"),
-        "weapons": weapons,
-        "users": users,
+    out = {"updated": snap.get("t"), "weapons": dict(cur.get("weapons") or {})}
+    out["weapons"][code] = {
+        "t": snap.get("t"),
+        "total": snap.get("total"),
+        "done": bool(snap.get("done")),
+        "sets": snap.get("sets"),
     }
 
-    payload = json.dumps(out, ensure_ascii=False, separators=(",", ":")).encode()
     body = {
-        "message": "poll " + out["updated"],
-        "content": base64.b64encode(payload).decode(),
+        "message": f"levels {code} {out['updated']}",
+        "content": base64.b64encode(json.dumps(out, ensure_ascii=False, separators=(",", ":")).encode()).decode(),
         "branch": "data",
     }
     if sha:
@@ -90,16 +67,11 @@ def main():
         print("PUSH FAILED", res["__error"], res["body"])
         return 1
 
-    lines = []
-    for code in ["knife", "gun", "rifle", "sniper", "tank", "jet"]:
-        w = weapons.get(code) or {}
-        low, plow = w.get("low"), w.get("plow")
-        d = ""
-        if low is not None and plow:
-            pct = (plow - low) / plow * 100
-            d = f" ({pct:+.2f}%)"
-        lines.append(f"{code}={low}{d}")
-    print("pushed", out["updated"], "|", ", ".join(lines), "| bytes", len(payload))
+    sets = out["weapons"][code]["sets"]
+    best = max(sets, key=lambda s: ((s["next"] - s["min"]) / s["next"] * 100) if s.get("next") else -1)
+    gap = ((best["next"] - best["min"]) / best["next"] * 100) if best.get("next") else 0
+    print(f"pushed {code} {out['updated']} | {len(sets)} stat sets, {snap.get('total')} offers, "
+          f"full={bool(snap.get('done'))} | widest gap a{best['a']} c{best['c']}: {best['min']} x{best['n']} vs {best['next']} = {gap:.1f}%")
     return 0
 
 
