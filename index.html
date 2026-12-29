@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
 <meta name="theme-color" content="#0f1115">
 <title>سوق السلاح</title>
 <style>
@@ -91,12 +92,20 @@ function render(){
   $("#upd").textContent=when(DATA.updated);
   const m=margin();
   let html="";
-  const codes=ORDER.filter(c=>{const w=DATA.weapons[c];return w&&w.sets&&w.sets.length;});
-  const maxGap=c=>{const w=DATA.weapons[c];let g=-1;for(const s of w.sets){if(s.next){const v=(s.next-s.min)/s.next*100;if(v>g)g=v;}}return g;};
-  codes.sort((a,b)=>maxGap(b)-maxGap(a));
+  const maxGap=c=>{const w=DATA.weapons[c];if(!w||!w.sets)return -1;let g=-1;for(const s of w.sets){if(s.next){const v=(s.next-s.min)/s.next*100;if(v>g)g=v;}}return g;};
+  const codes=ORDER.slice().sort((a,b)=>maxGap(b)-maxGap(a));
   for(const code of codes){
     const w=DATA.weapons[code];
-    if(!w||!w.sets||!w.sets.length)continue;
+    if(!w||!w.sets||!w.sets.length){
+      html+=`<div class="w">
+        <div class="wh">
+          <img src="img/${code}.webp" alt="" loading="lazy">
+          <div><div class="nm">${NAMES[code]||code}</div>
+          <div class="sub">${w&&w.t?"اتحدّث "+when(w.t):"لسه ما اتقرأش"}</div></div>
+        </div>
+      </div>`;
+      continue;
+    }
     const sets=w.sets.slice().sort((a,b)=>{
       const ga=a.next?((a.next-a.min)/a.next*100):-1;
       const gb=b.next?((b.next-b.min)/b.next*100):-1;
