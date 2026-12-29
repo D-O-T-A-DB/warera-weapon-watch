@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0f1115">
+<title>سوق السلاح</title>
+<style>
+  :root{--bg:#0f1115;--card:#171a21;--line:#242833;--txt:#e8eaef;--dim:#8b93a3;--down:#2fbf71;--up:#e2554f;--acc:#5b8cff}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.45 -apple-system,system-ui,"Segoe UI",Tahoma,sans-serif;padding:14px 12px 40px}
+  h1{font-size:20px;margin:0}
+  h2{font-size:15px;margin:22px 0 8px;color:var(--dim);font-weight:600}
+  .head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+  .meta{font-size:12.5px;color:var(--dim)}
+  .stale{color:#e0a33a}
+  .ctrl{margin-top:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .ctrl label{font-size:14px;color:var(--dim)}
+  .ctrl input{width:84px;background:#0b0d11;border:1px solid var(--line);color:var(--txt);border-radius:9px;padding:8px;font-size:16px;text-align:center}
+  .drops{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+  .drops li{background:var(--card);border:1px solid var(--line);border-right:3px solid var(--down);border-radius:10px;padding:10px 12px;display:flex;justify-content:space-between;gap:10px;align-items:center}
+  .drops .nm{font-weight:600}
+  .drops .px{font-size:13.5px;color:var(--dim);direction:ltr}
+  .drops .pc{color:var(--down);font-weight:700;font-size:14px;direction:ltr}
+  .empty{color:var(--dim);font-size:14px;background:var(--card);border:1px dashed var(--line);border-radius:10px;padding:14px;text-align:center}
+  .w{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:10px}
+  .w .top{display:flex;justify-content:space-between;align-items:baseline}
+  .w .nm{font-weight:700}
+  .w .low{direction:ltr;font-weight:700}
+  .w .delta{font-size:12.5px;margin-inline-start:6px}
+  .down{color:var(--down)} .up{color:var(--up)}
+  table{width:100%;border-collapse:collapse;margin-top:8px;font-size:13.5px}
+  th{color:var(--dim);font-weight:500;text-align:right;padding:4px 2px;font-size:12px}
+  td{padding:5px 2px;border-top:1px solid var(--line);white-space:nowrap}
+  td.px{direction:ltr;text-align:left;font-weight:600}
+  td.sl{color:var(--dim);max-width:96px;overflow:hidden;text-overflow:ellipsis}
+  .more{margin-top:6px;background:none;border:1px solid var(--line);color:var(--acc);border-radius:9px;padding:7px 12px;font-size:13px;width:100%}
+  .hide{display:none}
+  footer{margin-top:26px;color:var(--dim);font-size:12px;text-align:center}
+</style>
+</head>
+<body>
+<div class="head">
+  <h1>سوق السلاح</h1>
+  <div class="meta">آخر تحديث: <span id="upd">—</span> <span id="stale" class="stale"></span></div>
+</div>
+
+<div class="ctrl">
+  <label for="m">الفرق اللي يهمك</label>
+  <div><input id="m" type="number" inputmode="decimal" min="0" max="90" step="0.5" value="10"> <span style="color:var(--dim);font-size:14px">%</span></div>
+</div>
+
+<h2>نزل السعر</h2>
+<ul class="drops" id="drops"></ul>
+
+<h2>أرخص العروض الشغالة</h2>
+<div id="list"></div>
+
+<footer>العروض من سوق السلاح في WarEra · الأسعار زي ما هي في السوق قبل ضريبة بلدك</footer>
+
+<script>
+const NAMES={knife:"سكينة",gun:"مسدس",rifle:"بندقية",sniper:"قناصة",tank:"دبابة",jet:"طائرة"};
+const ORDER=["knife","gun","rifle","sniper","tank","jet"];
+const SHOW=5;
+const key="wm_margin";
+const $=s=>document.querySelector(s);
+
+function fmt(n){
+  if(n==null||isNaN(n))return"—";
+  const v=Number(n);
+  return v>=100?v.toFixed(1):v.toFixed(v<10?3:2);
+}
+function pct(a,b){return (b-a)/b*100;}
+function when(iso){
+  if(!iso)return"—";
+  const d=new Date(iso);
+  return d.toLocaleString("ar-EG",{timeZone:"Africa/Cairo",hour:"2-digit",minute:"2-digit",day:"2-digit",month:"2-digit"});
+}
+
+let DATA=null;
+function margin(){const v=parseFloat($("#m").value);return isFinite(v)&&v>=0?v:10;}
+
+function render(){
+  if(!DATA){$("#drops").innerHTML='<li class="empty">مفيش داتا لسه</li>';return;}
+  $("#upd").textContent=when(DATA.updated);
+  const ageMin=DATA.updated?(Date.now()-new Date(DATA.updated).getTime())/60000:1e9;
+  $("#stale").textContent=ageMin>40?"(البيانات قديمة شوية)":"";
+  const m=margin();
+  const drops=[];
+
+  for(const code of ORDER){
+    const w=(DATA.weapons||{})[code];
+    if(!w)continue;
+    if(w.plow&&w.low&&w.low<w.plow){
+      const d=pct(w.low,w.plow);
+      if(d>=m)drops.push({code,kind:"أرخص سعر",from:w.plow,to:w.low,d});
+    }
+    for(const o of w.offers||[]){
+      if(o.pp&&o.p&&o.p<o.pp){
+        const d=pct(o.p,o.pp);
+        if(d>=m)drops.push({code,kind:"عرض نزل",from:o.pp,to:o.p,d,seller:o.u});
+      }
+    }
+  }
+  drops.sort((a,b)=>b.d-a.d);
+
+  const dl=$("#drops");
+  if(!drops.length){
+    dl.innerHTML='<li class="empty">مفيش حاجة نزلت '+m+'% أو أكتر من آخر تحديث</li>';
+  }else{
+    dl.innerHTML=drops.slice(0,20).map(x=>`<li>
+      <div><div class="nm">${NAMES[x.code]||x.code} <span style="color:var(--dim);font-weight:400;font-size:12.5px">${x.kind}${x.seller?" · "+esc(x.seller):""}</span></div>
+      <div class="px">${fmt(x.from)} → ${fmt(x.to)}</div></div>
+      <div class="pc">−${x.d.toFixed(1)}%</div></li>`).join("");
+  }
+
+  const box=$("#list");
+  box.innerHTML=ORDER.map(code=>{
+    const w=(DATA.weapons||{})[code];
+    if(!w||!w.offers||!w.offers.length)return "";
+    const offs=w.offers;
+    const d=(w.plow&&w.low)?pct(w.low,w.plow):0;
+    const cls=d>0?"down":(d<0?"up":"");
+    const dTxt=(w.plow&&w.low)?`<span class="delta ${cls}">${d>0?"−":"+"}${Math.abs(d).toFixed(1)}% عن قبل</span>`:"";
+    const rows=offs.map((o,i)=>`<tr class="${i>=SHOW?"hide":""}" data-code="${code}">
+      <td class="px">${fmt(o.p)}</td>
+      <td>${o.a??"—"}</td>
+      <td>${o.c??"—"}</td>
+      <td>${o.s!=null?o.s+"%":"—"}</td>
+      <td class="sl">${esc(o.u||"")}</td>
+    </tr>`).join("");
+    const more=offs.length>SHOW?`<button class="more" data-code="${code}">عرض ${offs.length} عرض</button>`:"";
+    return `<div class="w" id="w-${code}">
+      <div class="top"><div class="nm">${NAMES[code]||code} ${dTxt}</div><div class="low">${fmt(w.low)}</div></div>
+      <table><thead><tr><th>السعر</th><th>هجوم</th><th>كريت</th><th>حالة</th><th>البائع</th></tr></thead>
+      <tbody>${rows}</tbody></table>${more}</div>`;
+  }).join("");
+
+  box.querySelectorAll("button.more").forEach(b=>b.onclick=()=>{
+    const c=b.dataset.code;
+    box.querySelectorAll(`tr[data-code="${c}"]`).forEach(r=>r.classList.remove("hide"));
+    b.remove();
+  });
+}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
+
+const saved=localStorage.getItem(key);
+if(saved!==null)$("#m").value=saved;
+$("#m").addEventListener("input",()=>{localStorage.setItem(key,$("#m").value);render();});
+
+fetch("data.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(j=>{DATA=j;render();}).catch(()=>{render();});
+</script>
+</body>
+</html>
