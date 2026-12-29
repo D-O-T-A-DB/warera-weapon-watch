@@ -26,12 +26,12 @@
   .s1{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
   .stats{font-weight:600;font-size:14.5px}
   .badge{font-size:11px;color:#0f1115;background:var(--hot);border-radius:6px;padding:2px 6px;font-weight:800}
-  .gap{font-weight:800;font-size:14px;color:var(--dim);direction:ltr}
+  .gap{font-weight:800;font-size:14px;color:var(--dim)}
   .gap.pos{color:var(--hot)}
   .s2{display:flex;justify-content:space-between;gap:8px;margin-top:4px;font-size:13px}
   .s2 .l{color:var(--dim)}
   .v{direction:ltr;font-weight:700}
-  .s3{margin-top:2px;font-size:12px;color:var(--dim);direction:ltr;text-align:left}
+  .s3{margin-top:2px;font-size:12px;color:var(--dim)}
   .more{margin:10px 12px;width:calc(100% - 24px);background:none;border:1px solid var(--line);color:#5b8cff;border-radius:9px;padding:8px;font-size:13px}
   .empty{color:var(--dim);font-size:14px;background:var(--card);border:1px dashed var(--line);border-radius:10px;padding:14px;text-align:center;margin-top:12px}
   footer{margin-top:24px;color:var(--dim);font-size:12px;text-align:center}
@@ -74,14 +74,14 @@ function setRow(s,m){
   const hot=gap!=null&&gap>=m;
   return `<div class="set${hot?" hot":""}">
     <div class="s1">
-      <div class="stats">هجوم ${s.a==null?"—":s.a} · كريت ${s.c==null?"—":s.c} ${hot?'<span class="badge">فارق</span>':""}</div>
+      <div class="stats">هجوم <bdi>${s.a==null?"—":s.a}</bdi> · كريت <bdi>${s.c==null?"—":s.c}</bdi> ${hot?'<span class="badge">فارق</span>':""}</div>
       <div class="gap${hot?" pos":""}">${gap==null?"—":"+"+gap.toFixed(1)+"%"}</div>
     </div>
     <div class="s2">
-      <div><span class="l">أرخص</span> <span class="v">${fmt(s.min)}</span> <span class="l">· ${s.n} عرض</span></div>
-      <div><span class="l">اللي بعده</span> <span class="v">${s.next==null?"—":fmt(s.next)}</span></div>
+      <div>أرخص <bdi>${fmt(s.min)}</bdi> · <bdi>${s.n}</bdi> عرض</div>
+      <div>اللي بعده <bdi>${s.next==null?"—":fmt(s.next)}</bdi></div>
     </div>
-    <div class="s3">المدى ${fmt(s.min)} – ${fmt(s.max)} · ${s.cnt} عرض</div>
+    <div class="s3">المدى <bdi>${fmt(s.min)} – ${fmt(s.max)}</bdi> · <bdi>${s.cnt}</bdi> عرض</div>
   </div>`;
 }
 
@@ -108,7 +108,7 @@ function render(){
       <div class="wh">
         <img src="img/${code}.webp" alt="" loading="lazy">
         <div><div class="nm">${NAMES[code]||code}</div>
-        <div class="sub">${sets.length} مجموعة · ${w.total||0} عرض · اتحدّث ${when(w.t)}${w.done?"":" (ناقص)"}</div></div>
+        <div class="sub"><bdi>${sets.length}</bdi> مجموعة · <bdi>${w.total||0}</bdi> عرض · اتحدّث <bdi>${when(w.t)}</bdi>${w.done?"":" (ناقص)"}</div></div>
       </div>
       ${shown.map(s=>setRow(s,m)).join("")}
       <div id="rest-${code}" style="display:none">${hidden.map(s=>setRow(s,m)).join("")}</div>
