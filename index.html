@@ -160,7 +160,17 @@ async function loadData(){
   }catch(e){}
   return null;
 }
-function apply(j){DATA=j;if(j&&j.updated)LAST=j.updated;render();}
+function normalize(d){
+  if(!d)return d;
+  if(d.codes)return d;
+  const codes={};
+  for(const k of Object.keys(d.weapons||{})){
+    const w=d.weapons[k]||{};
+    codes[k]={t:w.t,total:w.total,done:w.done,sets:(w.sets||[]).map(s=>Array.isArray(s)?s:[s.a,s.c,s.min,s.n,s.next,s.max])};
+  }
+  return {updated:d.updated,codes:codes};
+}
+function apply(j){DATA=normalize(j);if(j&&j.updated)LAST=j.updated;render();}
 
 const saved=localStorage.getItem(key);
 if(saved!==null)$("#m").value=saved;
