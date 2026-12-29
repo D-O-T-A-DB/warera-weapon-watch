@@ -127,7 +127,7 @@ function render(){
       <td>${o.a??"—"}</td>
       <td>${o.c??"—"}</td>
       <td>${o.s!=null?o.s+"%":"—"}</td>
-      <td class="sl">${esc(o.u||"")}</td>
+      <td class="sl">${esc(o.u||"—")}</td>
     </tr>`).join("");
     const more=offs.length>SHOW?`<button class="more" data-code="${code}">عرض ${offs.length} عرض</button>`:"";
     return `<div class="w" id="w-${code}">
