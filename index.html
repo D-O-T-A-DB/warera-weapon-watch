@@ -101,29 +101,26 @@ function render(){
     });
     const hot=sets.filter(s=>s.next&&((s.next-s.min)/s.next*100)>=m);
     const rest=sets.filter(s=>!(s.next&&((s.next-s.min)/s.next*100)>=m));
+    const TOP=8;
+    const shown=hot.concat(rest).slice(0,TOP);
+    const hidden=hot.concat(rest).slice(TOP);
     html+=`<div class="w">
       <div class="wh">
         <img src="img/${code}.webp" alt="" loading="lazy">
         <div><div class="nm">${NAMES[code]||code}</div>
         <div class="sub">${sets.length} مجموعة · ${w.total||0} عرض · اتحدّث ${when(w.t)}${w.done?"":" (ناقص)"}</div></div>
       </div>
-      ${hot.map(s=>setRow(s,m)).join("")}
-      <div id="rest-${code}">${hot.length?rest.map(s=>setRow(s,m)).join(""):rest.map(s=>setRow(s,m)).join("")}</div>
-      ${hot.length&&rest.length?`<button class="more" data-code="${code}">عرض كل المجموعات (${sets.length})</button>`:""}
+      ${shown.map(s=>setRow(s,m)).join("")}
+      <div id="rest-${code}" style="display:none">${hidden.map(s=>setRow(s,m)).join("")}</div>
+      ${hidden.length?`<button class="more" data-code="${code}">عرض كل المجموعات (${sets.length})</button>`:""}
     </div>`;
   }
   box.innerHTML=html||'<div class="empty">مفيش داتا لسه</div>';
   box.querySelectorAll("button.more").forEach(b=>b.onclick=()=>{
     const el=box.querySelector("#rest-"+b.dataset.code);
     if(!el)return;
-    el.querySelectorAll(".set").forEach(r=>r.style.display="");
     el.style.display="";
     b.remove();
-  });
-  // collapse the non-flagged rows until asked
-  box.querySelectorAll("button.more").forEach(b=>{
-    const el=box.querySelector("#rest-"+b.dataset.code);
-    if(el)el.querySelectorAll(".set").forEach(r=>r.style.display="none");
   });
 }
 
