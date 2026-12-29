@@ -18,7 +18,7 @@ async function post(proc, input) {
 
 const groups = new Map(); // "attack|crit" -> array of prices
 let cursor = null, pages = 0, total = 0, err = null, done = false;
-while (pages < 120) {
+while (pages < 260) {
   const inp = { itemCode: code, sort: 'cheapest', limit: 50 };
   if (cursor) inp.cursor = cursor;
   const r = await post('itemOffer.getItemOffers', inp);
