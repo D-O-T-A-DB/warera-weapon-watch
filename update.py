@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Publish one weapon code's price picture to the data branch of the public repo.
+"""Publish a full-market sweep to the data branch of the public repo.
 
-usage: update.py /tmp/offers.json
-The snapshot is for a single code (poll.js rotates codes). Other codes keep their last sweep.
+usage: update.py /tmp/sweep.json
+Snapshot shape: {"t","codes":{code:{"pages","total","done","sets":[[a,c,min,n,next,max],...]}},"aborted","todo"}
 The GitHub token is read from .ghtoken next to this script (never printed).
 """
 import json, os, sys, base64, urllib.request, urllib.error
@@ -22,7 +22,7 @@ def gh(path, method="GET", body=None):
         data = json.dumps(body).encode()
         req.add_header("Content-Type", "application/json")
     try:
-        with urllib.request.urlopen(req, data, timeout=45) as r:
+        with urllib.request.urlopen(req, data, timeout=60) as r:
             return json.loads(r.read().decode())
     except urllib.error.HTTPError as e:
         return {"__error": e.code, "body": e.read().decode()[:400]}
@@ -30,12 +30,9 @@ def gh(path, method="GET", body=None):
 
 def main():
     snap = json.load(open(sys.argv[1]))
-    code = snap.get("code")
-    if not code:
-        print("snapshot has no code")
-        return 1
-    if snap.get("err") or not snap.get("sets"):
-        print("no sets in snapshot for", code, "-", snap.get("err"))
+    codes_in = snap.get("codes") or {}
+    if not codes_in:
+        print("empty sweep, nothing pushed")
         return 1
 
     cur, sha = {}, None
@@ -47,17 +44,35 @@ def main():
         except Exception:
             cur = {}
 
-    out = {"updated": snap.get("t"), "weapons": dict(cur.get("weapons") or {})}
-    sets = [s for s in (snap.get("sets") or []) if s.get("next") is not None and s["next"] > s["min"]]
-    out["weapons"][code] = {
-        "t": snap.get("t"),
-        "total": snap.get("total"),
-        "done": bool(snap.get("done")),
-        "sets": sets,
+    out = {
+        "updated": snap.get("t"),
+        "codes": dict(cur.get("codes") or {}),
+        "log": list(cur.get("log") or []),
     }
+    requests = 0
+    for code, w in codes_in.items():
+        sets = [s for s in (w.get("sets") or []) if len(s) >= 6 and s[4] is not None and s[4] > s[2]]
+        out["codes"][code] = {
+            "t": snap.get("t"),
+            "pages": w.get("pages"),
+            "total": w.get("total"),
+            "done": bool(w.get("done")),
+            "sets": sets,
+        }
+        requests += int(w.get("pages") or 0)
+
+    entry = {
+        "t": snap.get("t"),
+        "codes": len(codes_in),
+        "requests": requests,
+        "offers": sum(int((w.get("total") or 0)) for w in codes_in.values()),
+        "aborted": snap.get("aborted"),
+        "todo": len(snap.get("todo") or []),
+    }
+    out["log"] = (out["log"] + [entry])[-60:]
 
     body = {
-        "message": f"levels {code} {out['updated']}",
+        "message": "sweep " + str(out["updated"]),
         "content": base64.b64encode(json.dumps(out, ensure_ascii=False, separators=(",", ":")).encode()).decode(),
         "branch": "data",
     }
@@ -68,11 +83,8 @@ def main():
         print("PUSH FAILED", res["__error"], res["body"])
         return 1
 
-    sets = out["weapons"][code]["sets"] or [{"a":0,"c":0,"min":0,"n":0,"next":None,"max":0,"cnt":0}]
-    best = max(sets, key=lambda s: ((s["next"] - s["min"]) / s["next"] * 100) if s.get("next") else -1)
-    gap = ((best["next"] - best["min"]) / best["next"] * 100) if best.get("next") else 0
-    print(f"pushed {code} {out['updated']} | {len(sets)} stat sets, {snap.get('total')} offers, "
-          f"full={bool(snap.get('done'))} | widest gap a{best['a']} c{best['c']}: {best['min']} x{best['n']} vs {best['next']} = {gap:.1f}%")
+    print(f"pushed {entry['codes']} codes, {entry['offers']} offers, {entry['requests']} requests, "
+          f"aborted={entry['aborted']}, leftover={entry['todo']}")
     return 0
 
 
