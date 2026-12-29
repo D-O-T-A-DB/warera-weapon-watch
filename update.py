@@ -48,11 +48,12 @@ def main():
             cur = {}
 
     out = {"updated": snap.get("t"), "weapons": dict(cur.get("weapons") or {})}
+    sets = [s for s in (snap.get("sets") or []) if s.get("next") is not None and s["next"] > s["min"]]
     out["weapons"][code] = {
         "t": snap.get("t"),
         "total": snap.get("total"),
         "done": bool(snap.get("done")),
-        "sets": snap.get("sets"),
+        "sets": sets,
     }
 
     body = {
@@ -67,7 +68,7 @@ def main():
         print("PUSH FAILED", res["__error"], res["body"])
         return 1
 
-    sets = out["weapons"][code]["sets"]
+    sets = out["weapons"][code]["sets"] or [{"a":0,"c":0,"min":0,"n":0,"next":None,"max":0,"cnt":0}]
     best = max(sets, key=lambda s: ((s["next"] - s["min"]) / s["next"] * 100) if s.get("next") else -1)
     gap = ((best["next"] - best["min"]) / best["next"] * 100) if best.get("next") else 0
     print(f"pushed {code} {out['updated']} | {len(sets)} stat sets, {snap.get('total')} offers, "
